@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from app.store import store
-from app.seed import SEED_ROWS
+from app.seed import LOGISTICS_SEED, SEED_ROWS
 
 client = TestClient(app)
 
@@ -31,11 +31,19 @@ def setup_db(monkeypatch):
         "INSERT OR IGNORE INTO modules VALUES (?,?)",
         [(name, json.dumps(rows, ensure_ascii=False)) for name, rows in SEED_ROWS.items()],
     )
+    db.execute(
+        "CREATE TABLE IF NOT EXISTS logistics_records "
+        "(name TEXT PRIMARY KEY, records TEXT NOT NULL)"
+    )
+    db.executemany(
+        "INSERT OR IGNORE INTO logistics_records VALUES (?,?)",
+        [(name, json.dumps(rows, ensure_ascii=False)) for name, rows in LOGISTICS_SEED.items()],
+    )
     db.commit()
     db.close()
 
     store.path = p
-    store.active.set(None)
+    store.reset_runtime_state()
     store.__init__()
     yield
 

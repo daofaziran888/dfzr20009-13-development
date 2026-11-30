@@ -198,6 +198,14 @@ SEED_ROWS: dict[str, list[dict[str, Any]]] = {
             "生效版本": "v1.0", "备注说明": "新作草稿",
             "technique_id": 5, "artifact_status_verified": False,
         },
+        {
+            "id": 6, "status": "已确认", "pending": False, "abnormal": False,
+            "作品名称": "闽漆描金漆盘", "创作年份": "2023",
+            "所用技法": "闽漆髹涂", "收藏地点": "福建漆艺馆",
+            "登记编号": "ARTI-0006", "负责人": "林漆匠",
+            "生效版本": "v1.0", "备注说明": "巡展待出库作品，入库后尚未完成出库验件",
+            "technique_id": 5, "artifact_status_verified": False,
+        },
     ],
     "exhibition": [
         {
@@ -239,6 +247,14 @@ SEED_ROWS: dict[str, list[dict[str, Any]]] = {
             "登记编号": "EXHI-0005", "负责人": "周主任",
             "生效版本": "v1.0", "备注说明": "草稿展项",
             "artifact_id": 5, "exhibition_status_verified": False,
+        },
+        {
+            "id": 6, "status": "待确认", "pending": True, "abnormal": False,
+            "展览名称": "闽漆工艺全国巡展", "展期起止": "2025-09-01至2025-11-30",
+            "参展作品": "闽漆描金漆盘", "展出场馆": "中国非遗博览馆",
+            "登记编号": "EXHI-0006", "负责人": "周主任",
+            "生效版本": "v1.0", "备注说明": "已排期待批量交件，作品尚未完成出库验件",
+            "artifact_id": 6, "exhibition_status_verified": False,
         },
     ],
     "review": [
@@ -709,4 +725,27 @@ SEED_ROWS: dict[str, list[dict[str, Any]]] = {
             "生效版本": "v1.0", "备注说明": "草稿活动",
         },
     ],
+}
+
+# 巡展物流种子：车次 1 双柜（初始空柜），车次 2 一个空柜；封箱清单由交件流程产生。
+LOGISTICS_SEED: dict[str, list[dict[str, Any]]] = {
+    "trips": [
+        {
+            "id": 1,
+            "车次编号": "TRIP-0001",
+            "线路名称": "景德镇—北京巡展线",
+            "目的地": "中国非遗博览馆",
+            "柜位数": 2,
+            "状态": "待装车",
+        },
+        {
+            "id": 2,
+            "车次编号": "TRIP-0002",
+            "线路名称": "福州—北京巡展线",
+            "目的地": "中国非遗博览馆",
+            "柜位数": 1,
+            "状态": "待装车",
+        },
+    ],
+    "shipments": [],
 }

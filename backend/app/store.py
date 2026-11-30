@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 import sqlite3
 
-from app.seed import SEED_ROWS
+from app.seed import LOGISTICS_SEED, SEED_ROWS
 
 
 class Store:
@@ -15,6 +15,7 @@ class Store:
         self.path = Path(os.environ.get("WORKBENCH_DB", "runtime/workbench.sqlite3"))
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.active = ContextVar("workbench_transaction", default=None)
+        self.logistics_active = ContextVar("workbench_logistics_transaction", default=None)
         with closing(self.connect()) as db, db:
             db.execute(
                 "CREATE TABLE IF NOT EXISTS modules (name TEXT PRIMARY KEY, records TEXT NOT NULL)"
@@ -26,9 +27,26 @@ class Store:
                     for name, rows in SEED_ROWS.items()
                 ],
             )
+            # 巡展物流（车次、封箱清单/批次出库）独立于 18 个业务模块存放。
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS logistics_records "
+                "(name TEXT PRIMARY KEY, records TEXT NOT NULL)"
+            )
+            db.executemany(
+                "INSERT OR IGNORE INTO logistics_records VALUES (?,?)",
+                [
+                    (name, json.dumps(rows, ensure_ascii=False))
+                    for name, rows in LOGISTICS_SEED.items()
+                ],
+            )
 
     def connect(self):
         return sqlite3.connect(self.path, timeout=10)
+
+    def reset_runtime_state(self) -> None:
+        """测试支持：切换数据库文件后清掉事务上下文，强制后续调用重新读盘。"""
+        self.active.set(None)
+        self.logistics_active.set(None)
 
     @contextmanager
     def edit(self, module):
@@ -44,6 +62,38 @@ class Store:
                 )
             finally:
                 self.active.reset(token)
+
+    @staticmethod
+    def _read_table(db, table: str, name: str):
+        row = db.execute(
+            f"SELECT records FROM {table} WHERE name=?", (name,)
+        ).fetchone()
+        return json.loads(row[0]) if row else []
+
+    @contextmanager
+    def edit_logistics(self, name: str):
+        """编辑巡展物流记录（logistics_records 表），与业务模块事务互不嵌套。"""
+        with closing(self.connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            records = self._read_table(db, "logistics_records", name)
+            token = self.logistics_active.set((db, name, records))
+            try:
+                yield records
+                db.execute(
+                    "UPDATE logistics_records SET records=? WHERE name=?",
+                    (json.dumps(records, ensure_ascii=False), name),
+                )
+            finally:
+                self.logistics_active.reset(token)
+
+    def logistics_rows(self, name: str):
+        active = self.logistics_active.get()
+        if active:
+            db, current, records = active
+            return records if name == current else self._read_table(
+                db, "logistics_records", name)
+        with closing(self.connect()) as db:
+            return self._read_table(db, "logistics_records", name)
 
     @staticmethod
     def read(db, module):

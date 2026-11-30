@@ -69,6 +69,28 @@ npm run dev
 | 成果发布 | `publish` | 发布记录 | 成果类型、发布平台、发布日期 |
 | 社区推广 | `community` | 推广活动 | 活动名称、受众群体、举办日期 |
 
+## 巡展物流（批量交件与车次回执）
+
+展览排期的批量出库独立于上述 18 个业务模块，存放在 `logistics_records` 表，
+由「巡展工作台」（`/logistics`）统一办理，不进入 `/api/{module}` 通用资源路由。
+
+- 后端领域逻辑：`backend/app/services/shipping.py`；薄路由：`backend/app/routers/shipping.py`
+- 前端入口：`frontend/src/views/LogisticsView.vue`，接口封装 `frontend/src/api/logistics.ts`
+- 主要接口（前缀 `/api/logistics`）：
+  - `POST /shipments/batch-outbound`：多选已排定作品，一次提交封箱清单（批次出库回执）
+  - `POST /shipments/{id}/inspect|load|receipt-late|deliver|return`：验件、装车取车次回执、回执迟到、逐件交付、接收返库
+  - `POST /shipments/{id}/resend`：清单回执超时后再送一次（补发生成新封箱单号/到站）
+  - `POST /pickups`：用其他车次空柜提领待装作品
+  - `POST /trips/{id}/depart`、`GET /overview`、`GET /loading-list`
+
+领域不变量（只在 `ShippingService` 内改状态）：
+
+1. 未验件藏品只能落在候装柜，不得移到已出库（装车前强制验件闸门）。
+2. 一件藏品在还回库房前只能落在一张实际装车回执上；返库释放该锁并保留 `last_trip_receipt` 审计号。
+3. 补发给下一班车的待装作品不带走已装车件的封箱记录与原到站，生成全新封箱单号与到站。
+4. 原柜未释放前，空柜提领请求不能装车，须等原柜释放。
+5. 清单回执超时可再送一次；同一藏品最终只随一辆车、一张实际装车回执离场。
+
 ## 约定
 
 - 全部模块共享`frontend/src/views/WorkbenchView.vue|tsx`和一套资源路由。
